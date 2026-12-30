@@ -66,3 +66,7 @@ Load `emacs/anansi-windows.el`.
 - This is a prototype. Password storage, extensions, sync, and ad blocking are not implemented yet.
 - The local API binds only to `127.0.0.1`. Do not expose it externally.
 - If you use this in a managed environment, check whether running custom apps and using WebView2 are allowed by that environment's policy.
+
+## Ideas for Next Steps
+
+- Experiment with an Emacs-frame embedded version on a separate branch. Check Windows window-handle integration, focus handling, and resize tracking.
