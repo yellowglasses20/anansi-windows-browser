@@ -19,6 +19,11 @@ A prototype Emacs-inspired browser for Windows, inspired by anansi.
 - Insert the current page title and URL as an Org link
 - Search browser history from Emacs and open a result
 - Inject numbered hints over links and controls in the current page
+- Show a which-key style key guide panel
+- Search within the current page from the Emacs minibuffer
+- Show open tabs as an Org outline
+- Manage bookmarks in an Org file
+- Show downloads in an Emacs buffer
 
 ## Requirements
 
@@ -49,6 +54,11 @@ Load `emacs/anansi-windows.el`.
 (global-set-key (kbd "C-c b b") #'anansi-windows-switch-tab)
 (global-set-key (kbd "C-c b l") #'anansi-windows-insert-org-link)
 (global-set-key (kbd "C-c b h") #'anansi-windows-history)
+(global-set-key (kbd "C-c b s") #'anansi-windows-search-page)
+(global-set-key (kbd "C-c b t") #'anansi-windows-tab-outline)
+(global-set-key (kbd "C-c b m") #'anansi-windows-open-bookmark)
+(global-set-key (kbd "C-c b d") #'anansi-windows-downloads)
+(global-set-key (kbd "C-c b ?") #'anansi-windows-toggle-key-guide)
 ```
 
 ## Notes
@@ -56,11 +66,3 @@ Load `emacs/anansi-windows.el`.
 - This is a prototype. Password storage, extensions, sync, and ad blocking are not implemented yet.
 - The local API binds only to `127.0.0.1`. Do not expose it externally.
 - If you use this in a managed environment, check whether running custom apps and using WebView2 are allowed by that environment's policy.
-
-## Ideas for Next Steps
-
-- A which-key style key guide panel
-- Page search controlled from the Emacs minibuffer
-- An Org outline view of open tabs
-- Bookmarks managed in an Org file
-- A downloads list shown in an Emacs buffer

@@ -20,6 +20,11 @@ anansi に着想を得て、Windows で使える Emacs 風ブラウザを作る�
 - 履歴を Emacs から検索して開く
 - ブラウザ側で `M-x` 風のコマンドパレットを開く
 - ヒント操作の土台として、ページ内リンクに番号を付けるスクリプトを注入する
+- which-key 風のキー案内パネルを表示する
+- ページ内検索を Emacs のミニバッファから操作する
+- 開いているタブを Org アウトラインで表示する
+- ブックマークを Org ファイルで管理する
+- ダウンロード一覧を Emacs バッファで表示する
 
 ## 必要なもの
 
@@ -50,6 +55,11 @@ dotnet run --project src/AnansiWindowsBrowser.csproj
 (global-set-key (kbd "C-c b b") #'anansi-windows-switch-tab)
 (global-set-key (kbd "C-c b l") #'anansi-windows-insert-org-link)
 (global-set-key (kbd "C-c b h") #'anansi-windows-history)
+(global-set-key (kbd "C-c b s") #'anansi-windows-search-page)
+(global-set-key (kbd "C-c b t") #'anansi-windows-tab-outline)
+(global-set-key (kbd "C-c b m") #'anansi-windows-open-bookmark)
+(global-set-key (kbd "C-c b d") #'anansi-windows-downloads)
+(global-set-key (kbd "C-c b ?") #'anansi-windows-toggle-key-guide)
 ```
 
 ## 注意
@@ -57,11 +67,3 @@ dotnet run --project src/AnansiWindowsBrowser.csproj
 - これは試作品です。パスワード保存、拡張機能、同期、広告ブロックなどはまだありません。
 - ローカル API は `127.0.0.1` のみに bind します。外部公開しないでください。
 - 管理された環境で使う場合は、その環境のポリシーで自作アプリの実行や WebView2 の利用が許可されているか確認してください。
-
-## 次に足すと面白いもの
-
-- which-key 風のキー案内パネル
-- ページ内検索を Emacs のミニバッファから操作する
-- Org のタブアウトライン表示
-- ブックマークを Org ファイルで管理する
-- ダウンロード一覧を Emacs バッファで見る

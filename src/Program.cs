@@ -24,6 +24,7 @@ internal sealed class BrowserTab
 }
 
 internal sealed record HistoryItem(string Title, string Url, DateTimeOffset VisitedAt);
+internal sealed record DownloadItem(string FileName, string Url, string State, long BytesReceived, long TotalBytes, DateTimeOffset UpdatedAt);
 
 internal sealed class MainForm : Form
 {
@@ -31,7 +32,17 @@ internal sealed class MainForm : Form
     private readonly TextBox _address = new() { Dock = DockStyle.Fill };
     private readonly List<BrowserTab> _browserTabs = [];
     private readonly List<HistoryItem> _history = [];
+    private readonly List<DownloadItem> _downloads = [];
     private readonly HttpListener _listener = new();
+    private readonly Panel _keyGuide = new()
+    {
+        Dock = DockStyle.Bottom,
+        Height = 118,
+        Visible = false,
+        BackColor = Color.FromArgb(32, 32, 32),
+        ForeColor = Color.White,
+        Padding = new Padding(12)
+    };
 
     public MainForm()
     {
@@ -74,7 +85,19 @@ internal sealed class MainForm : Form
         top.Controls.Add(go, 2, 0);
         top.Controls.Add(newTab, 3, 0);
 
+        var guide = new Label
+        {
+            Dock = DockStyle.Fill,
+            ForeColor = Color.White,
+            Font = new Font("Consolas", 11),
+            Text = "C-c b o  open URL      C-c b b  switch tab    C-c b l  insert Org link\n" +
+                   "C-c b h  history       C-c b s  page search   C-c b t  tab outline\n" +
+                   "C-c b m  bookmarks     C-c b d  downloads     C-c b ?  this guide"
+        };
+        _keyGuide.Controls.Add(guide);
+
         Controls.Add(_tabs);
+        Controls.Add(_keyGuide);
         Controls.Add(top);
 
         _tabs.SelectedIndexChanged += (_, _) => SyncAddress();
@@ -122,6 +145,37 @@ internal sealed class MainForm : Form
         {
             e.Handled = true;
             await AddTabAsync(e.Uri);
+        };
+        tab.View.CoreWebView2.DownloadStarting += (_, e) =>
+        {
+            var item = new DownloadItem(
+                Path.GetFileName(e.ResultFilePath),
+                e.DownloadOperation.Uri,
+                "started",
+                0,
+                (long)(e.DownloadOperation.TotalBytesToReceive ?? 0),
+                DateTimeOffset.Now);
+            UpsertDownload(item);
+            e.DownloadOperation.BytesReceivedChanged += (_, _) =>
+            {
+                UpsertDownload(item with
+                {
+                    State = "downloading",
+                    BytesReceived = (long)e.DownloadOperation.BytesReceived,
+                    TotalBytes = (long)(e.DownloadOperation.TotalBytesToReceive ?? 0),
+                    UpdatedAt = DateTimeOffset.Now
+                });
+            };
+            e.DownloadOperation.StateChanged += (_, _) =>
+            {
+                UpsertDownload(item with
+                {
+                    State = e.DownloadOperation.State.ToString().ToLowerInvariant(),
+                    BytesReceived = (long)e.DownloadOperation.BytesReceived,
+                    TotalBytes = (long)(e.DownloadOperation.TotalBytesToReceive ?? 0),
+                    UpdatedAt = DateTimeOffset.Now
+                });
+            };
         };
 
         Navigate(tab, url);
@@ -261,6 +315,23 @@ internal sealed class MainForm : Form
                     _ = InjectHintsAsync();
                     return new { ok = true };
                 }),
+                "/key-guide" => InvokeOnUi(() =>
+                {
+                    _keyGuide.Visible = !_keyGuide.Visible;
+                    return new { ok = true, visible = _keyGuide.Visible };
+                }),
+                "/search" => InvokeOnUi(() =>
+                {
+                    var text = query["q"] ?? "";
+                    _ = SearchPageAsync(text);
+                    return new { ok = true, q = text };
+                }),
+                "/search-next" => InvokeOnUi(() =>
+                {
+                    _ = SearchNextAsync();
+                    return new { ok = true };
+                }),
+                "/downloads" => _downloads.Take(200).ToArray(),
                 _ => new { ok = false, error = "unknown path", path }
             };
 
@@ -308,6 +379,54 @@ internal sealed class MainForm : Form
                 document.body.appendChild(hint);
               });
               return links.length;
+            })();
+            """;
+        await tab.View.CoreWebView2.ExecuteScriptAsync(script);
+    }
+
+    private void UpsertDownload(DownloadItem item)
+    {
+        _downloads.RemoveAll(existing => existing.Url == item.Url && existing.FileName == item.FileName);
+        _downloads.Insert(0, item);
+        if (_downloads.Count > 200)
+        {
+            _downloads.RemoveRange(200, _downloads.Count - 200);
+        }
+    }
+
+    private async Task SearchPageAsync(string text)
+    {
+        var tab = CurrentTab();
+        if (tab?.View.CoreWebView2 is null)
+        {
+            return;
+        }
+
+        var encoded = JsonSerializer.Serialize(text);
+        var script = $$"""
+            (() => {
+              const q = {{encoded}};
+              window.__anansiSearch = q;
+              if (!q) return false;
+              return window.find(q, false, false, true, false, true, false);
+            })();
+            """;
+        await tab.View.CoreWebView2.ExecuteScriptAsync(script);
+    }
+
+    private async Task SearchNextAsync()
+    {
+        var tab = CurrentTab();
+        if (tab?.View.CoreWebView2 is null)
+        {
+            return;
+        }
+
+        const string script = """
+            (() => {
+              const q = window.__anansiSearch || "";
+              if (!q) return false;
+              return window.find(q, false, false, true, false, true, false);
             })();
             """;
         await tab.View.CoreWebView2.ExecuteScriptAsync(script);
