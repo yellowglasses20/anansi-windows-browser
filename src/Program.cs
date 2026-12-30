@@ -33,6 +33,7 @@ internal sealed class MainForm : Form
     private readonly List<BrowserTab> _browserTabs = [];
     private readonly List<HistoryItem> _history = [];
     private readonly List<DownloadItem> _downloads = [];
+    private readonly List<HistoryItem> _closedTabs = [];
     private readonly HttpListener _listener = new();
     private readonly Panel _keyGuide = new()
     {
@@ -338,6 +339,57 @@ internal sealed class MainForm : Form
                     _ = ScrollPageAsync(amount);
                     return new { ok = true, amount };
                 }),
+                "/hint-click" => InvokeOnUi(() =>
+                {
+                    var number = int.TryParse(query["number"], out var parsed) ? parsed : 0;
+                    _ = ClickHintAsync(number);
+                    return new { ok = true, number };
+                }),
+                "/headings" => InvokeOnUi(() => GetHeadingsAsync().GetAwaiter().GetResult()),
+                "/jump-heading" => InvokeOnUi(() =>
+                {
+                    var index = int.TryParse(query["index"], out var parsed) ? parsed : 0;
+                    _ = JumpHeadingAsync(index);
+                    return new { ok = true, index };
+                }),
+                "/search-tabs" => InvokeOnUi(() => SearchTabsAsync(query["q"] ?? "").GetAwaiter().GetResult()),
+                "/session" => InvokeOnUi(() => _browserTabs.Select(tab => new { title = tab.Title, url = tab.Url }).ToArray()),
+                "/restore-session" => InvokeOnUi(() =>
+                {
+                    var urls = (query["urls"] ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                    foreach (var url in urls) _ = AddTabAsync(url);
+                    return new { ok = true, count = urls.Length };
+                }),
+                "/readable" => InvokeOnUi(() => GetReadableAsync().GetAwaiter().GetResult()),
+                "/page-text" => InvokeOnUi(() => GetPageTextAsync().GetAwaiter().GetResult()),
+                "/focused-input" => InvokeOnUi(() => GetFocusedInputAsync().GetAwaiter().GetResult()),
+                "/set-focused-input" => InvokeOnUi(() =>
+                {
+                    _ = SetFocusedInputAsync(query["text"] ?? "");
+                    return new { ok = true };
+                }),
+                "/close-tab" => InvokeOnUi(() =>
+                {
+                    var tab = CurrentTab();
+                    if (tab is not null && _tabs.SelectedIndex >= 0)
+                    {
+                        _closedTabs.Insert(0, new HistoryItem(tab.Title, tab.Url, DateTimeOffset.Now));
+                        _browserTabs.RemoveAt(_tabs.SelectedIndex);
+                        _tabs.TabPages.RemoveAt(_tabs.SelectedIndex);
+                    }
+                    return new { ok = true };
+                }),
+                "/restore-closed-tab" => InvokeOnUi(() =>
+                {
+                    if (_closedTabs.Count > 0)
+                    {
+                        var item = _closedTabs[0];
+                        _closedTabs.RemoveAt(0);
+                        _ = AddTabAsync(item.Url);
+                        return new { ok = true, url = item.Url };
+                    }
+                    return new { ok = false, url = "" };
+                }),
                 _ => new { ok = false, error = "unknown path", path }
             };
 
@@ -448,6 +500,104 @@ internal sealed class MainForm : Form
 
         var script = $"window.scrollBy({{ top: {amount}, behavior: 'smooth' }});";
         await tab.View.CoreWebView2.ExecuteScriptAsync(script);
+    }
+
+
+    private async Task<string> ExecuteStringAsync(string script)
+    {
+        var tab = CurrentTab();
+        if (tab?.View.CoreWebView2 is null) return "";
+        var result = await tab.View.CoreWebView2.ExecuteScriptAsync(script);
+        try { return JsonSerializer.Deserialize<string>(result) ?? ""; }
+        catch { return result.Trim('"'); }
+    }
+
+    private async Task ClickHintAsync(int number)
+    {
+        var script = $$"""
+            (() => {
+              const links = Array.from(document.querySelectorAll('a,button,input,textarea,select'))
+                .filter(e => { const r=e.getBoundingClientRect(); return r.width>0 && r.height>0 && r.bottom>0 && r.top<innerHeight; })
+                .slice(0,80);
+              const target = links[{{number - 1}}];
+              if (target) { target.focus(); target.click(); return true; }
+              return false;
+            })();
+            """;
+        await ExecuteStringAsync(script);
+    }
+
+    private async Task<object> GetHeadingsAsync()
+    {
+        var json = await ExecuteStringAsync("""
+            JSON.stringify(Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6')).map((e,i)=>({index:i,level:e.tagName,text:e.innerText.trim()})).filter(x=>x.text))
+            """);
+        return JsonSerializer.Deserialize<JsonElement>(string.IsNullOrWhiteSpace(json) ? "[]" : json);
+    }
+
+    private async Task JumpHeadingAsync(int index)
+    {
+        await ExecuteStringAsync($"document.querySelectorAll('h1,h2,h3,h4,h5,h6')[{index}]?.scrollIntoView({{behavior:'smooth',block:'start'}});");
+    }
+
+    private async Task<object> SearchTabsAsync(string query)
+    {
+        var results = new List<object>();
+        for (var i = 0; i < _browserTabs.Count; i++)
+        {
+            var tab = _browserTabs[i];
+            if (tab.View.CoreWebView2 is null) continue;
+            var encoded = JsonSerializer.Serialize(query);
+            var script = $$"""(() => document.body && document.body.innerText.toLowerCase().includes({{encoded}}.toLowerCase()))()""";
+            var found = await tab.View.CoreWebView2.ExecuteScriptAsync(script);
+            if (found == "true") results.Add(new { index = i, title = tab.Title, url = tab.Url });
+        }
+        return results.ToArray();
+    }
+
+    private async Task<object> GetReadableAsync()
+    {
+        var text = await ExecuteStringAsync("""
+            (() => {
+              const article = document.querySelector('article, main, [role=main]') || document.body;
+              return article ? article.innerText : '';
+            })()
+            """);
+        var tab = CurrentTab();
+        return new { title = tab?.Title ?? "", url = tab?.Url ?? "", text };
+    }
+
+    private async Task<object> GetPageTextAsync()
+    {
+        var text = await ExecuteStringAsync("document.body ? document.body.innerText : ''");
+        var tab = CurrentTab();
+        return new { title = tab?.Title ?? "", url = tab?.Url ?? "", text };
+    }
+
+    private async Task<object> GetFocusedInputAsync()
+    {
+        var text = await ExecuteStringAsync("""
+            (() => {
+              const e = document.activeElement;
+              return e && ('value' in e) ? e.value : '';
+            })()
+            """);
+        return new { text };
+    }
+
+    private async Task SetFocusedInputAsync(string text)
+    {
+        var encoded = JsonSerializer.Serialize(text);
+        await ExecuteStringAsync($$"""
+            (() => {
+              const e = document.activeElement;
+              if (e && ('value' in e)) {
+                e.value = {{encoded}};
+                e.dispatchEvent(new Event('input', {bubbles:true}));
+                e.dispatchEvent(new Event('change', {bubbles:true}));
+              }
+            })()
+            """);
     }
 
     private static void WriteJson(HttpListenerContext context, object value, int statusCode = 200)

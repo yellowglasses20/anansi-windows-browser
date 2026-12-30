@@ -27,6 +27,16 @@ A prototype Emacs-inspired browser for Windows, inspired by anansi.
 
 - Scroll the page from the keyboard
 
+- Click links by entering hint numbers
+- Jump to headings
+- Search across open tabs
+- Save and restore sessions in an Org file
+- Manage quickmarks in an Org file
+- Show readable text and full page text in Emacs buffers
+- Edit focused input fields in Emacs
+- Restore closed tabs
+- Copy the current URL
+
 ## Requirements
 
 - Windows 10 / 11
