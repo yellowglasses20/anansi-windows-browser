@@ -1,0 +1,28 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore
+        run: dotnet restore src/AnansiWindowsBrowser.csproj
+      - name: Build
+        run: dotnet build src/AnansiWindowsBrowser.csproj --configuration Release --no-restore
+      - name: Publish
+        run: dotnet publish src/AnansiWindowsBrowser.csproj --configuration Release --no-build -o publish
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: anansi-windows-browser
+          path: publish
