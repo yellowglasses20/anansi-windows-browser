@@ -26,6 +26,8 @@ anansi に着想を得て、Windows で使える Emacs 風ブラウザを作る�
 - ブックマークを Org ファイルで管理する
 - ダウンロード一覧を Emacs バッファで表示する
 
+- キーボードからページをスクロールする
+
 ## 必要なもの
 
 - Windows 10 / 11
@@ -60,6 +62,8 @@ dotnet run --project src/AnansiWindowsBrowser.csproj
 (global-set-key (kbd "C-c b m") #'anansi-windows-open-bookmark)
 (global-set-key (kbd "C-c b d") #'anansi-windows-downloads)
 (global-set-key (kbd "C-c b ?") #'anansi-windows-toggle-key-guide)
+(global-set-key (kbd "C-c b n") #'anansi-windows-scroll-down)
+(global-set-key (kbd "C-c b p") #'anansi-windows-scroll-up)
 ```
 
 ## 注意

@@ -25,6 +25,8 @@ A prototype Emacs-inspired browser for Windows, inspired by anansi.
 - Manage bookmarks in an Org file
 - Show downloads in an Emacs buffer
 
+- Scroll the page from the keyboard
+
 ## Requirements
 
 - Windows 10 / 11
@@ -59,6 +61,8 @@ Load `emacs/anansi-windows.el`.
 (global-set-key (kbd "C-c b m") #'anansi-windows-open-bookmark)
 (global-set-key (kbd "C-c b d") #'anansi-windows-downloads)
 (global-set-key (kbd "C-c b ?") #'anansi-windows-toggle-key-guide)
+(global-set-key (kbd "C-c b n") #'anansi-windows-scroll-down)
+(global-set-key (kbd "C-c b p") #'anansi-windows-scroll-up)
 ```
 
 ## Notes

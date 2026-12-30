@@ -170,5 +170,30 @@
       (special-mode))
     (pop-to-buffer buffer)))
 
+
+(defun anansi-windows-scroll-down ()
+  "Scroll the current browser page down."
+  (interactive)
+  (anansi-windows--get-json "/scroll?amount=600")
+  (message "Scrolled down"))
+
+(defun anansi-windows-scroll-up ()
+  "Scroll the current browser page up."
+  (interactive)
+  (anansi-windows--get-json "/scroll?amount=-600")
+  (message "Scrolled up"))
+
+(defun anansi-windows-scroll-page-down ()
+  "Scroll the current browser page down by a larger amount."
+  (interactive)
+  (anansi-windows--get-json "/scroll?amount=1000")
+  (message "Scrolled page down"))
+
+(defun anansi-windows-scroll-page-up ()
+  "Scroll the current browser page up by a larger amount."
+  (interactive)
+  (anansi-windows--get-json "/scroll?amount=-1000")
+  (message "Scrolled page up"))
+
 (provide 'anansi-windows)
 ;;; anansi-windows.el ends here

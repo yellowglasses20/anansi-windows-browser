@@ -332,6 +332,12 @@ internal sealed class MainForm : Form
                     return new { ok = true };
                 }),
                 "/downloads" => _downloads.Take(200).ToArray(),
+                "/scroll" => InvokeOnUi(() =>
+                {
+                    var amount = int.TryParse(query["amount"], out var parsed) ? parsed : 600;
+                    _ = ScrollPageAsync(amount);
+                    return new { ok = true, amount };
+                }),
                 _ => new { ok = false, error = "unknown path", path }
             };
 
@@ -429,6 +435,18 @@ internal sealed class MainForm : Form
               return window.find(q, false, false, true, false, true, false);
             })();
             """;
+        await tab.View.CoreWebView2.ExecuteScriptAsync(script);
+    }
+
+    private async Task ScrollPageAsync(int amount)
+    {
+        var tab = CurrentTab();
+        if (tab?.View.CoreWebView2 is null)
+        {
+            return;
+        }
+
+        var script = $"window.scrollBy({{ top: {amount}, behavior: 'smooth' }});";
         await tab.View.CoreWebView2.ExecuteScriptAsync(script);
     }
 
