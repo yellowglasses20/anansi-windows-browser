@@ -357,5 +357,19 @@
     (kill-new url)
     (message "Copied %s" url)))
 
+
+(defun anansi-windows-apply-theme ()
+  "Apply current Emacs theme colors to the browser UI."
+  (interactive)
+  (let ((background (face-background 'default nil t))
+        (foreground (face-foreground 'default nil t))
+        (accent (face-foreground 'font-lock-keyword-face nil t)))
+    (anansi-windows--get-json
+     (format "/theme?background=%s&foreground=%s&accent=%s"
+             (url-hexify-string (or background ""))
+             (url-hexify-string (or foreground ""))
+             (url-hexify-string (or accent ""))))
+    (message "Theme applied to browser UI")))
+
 (provide 'anansi-windows)
 ;;; anansi-windows.el ends here

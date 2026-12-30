@@ -37,6 +37,8 @@ A prototype Emacs-inspired browser for Windows, inspired by anansi.
 - Restore closed tabs
 - Copy the current URL
 
+- Apply Emacs theme colors to the browser UI
+
 ## Requirements
 
 - Windows 10 / 11

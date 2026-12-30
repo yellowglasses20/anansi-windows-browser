@@ -379,6 +379,11 @@ internal sealed class MainForm : Form
                     }
                     return new { ok = true };
                 }),
+                "/theme" => InvokeOnUi(() =>
+                {
+                    ApplyTheme(query["background"] ?? "", query["foreground"] ?? "", query["accent"] ?? "");
+                    return new { ok = true };
+                }),
                 "/restore-closed-tab" => InvokeOnUi(() =>
                 {
                     if (_closedTabs.Count > 0)
@@ -598,6 +603,53 @@ internal sealed class MainForm : Form
               }
             })()
             """);
+    }
+
+
+    private void ApplyTheme(string background, string foreground, string accent)
+    {
+        var bg = ParseColor(background, Color.FromArgb(32, 32, 32));
+        var fg = ParseColor(foreground, Color.White);
+        var ac = ParseColor(accent, Color.FromArgb(80, 140, 255));
+        BackColor = bg;
+        ForeColor = fg;
+        _keyGuide.BackColor = bg;
+        _keyGuide.ForeColor = fg;
+        _address.BackColor = bg;
+        _address.ForeColor = fg;
+        _tabs.BackColor = bg;
+        _tabs.ForeColor = fg;
+        foreach (Control control in Controls)
+        {
+            ApplyThemeToControl(control, bg, fg, ac);
+        }
+    }
+
+    private static void ApplyThemeToControl(Control control, Color bg, Color fg, Color accent)
+    {
+        control.BackColor = bg;
+        control.ForeColor = fg;
+        if (control is Button button)
+        {
+            button.FlatStyle = FlatStyle.Flat;
+            button.FlatAppearance.BorderColor = accent;
+        }
+        foreach (Control child in control.Controls)
+        {
+            ApplyThemeToControl(child, bg, fg, accent);
+        }
+    }
+
+    private static Color ParseColor(string value, Color fallback)
+    {
+        try
+        {
+            return string.IsNullOrWhiteSpace(value) ? fallback : ColorTranslator.FromHtml(value);
+        }
+        catch
+        {
+            return fallback;
+        }
     }
 
     private static void WriteJson(HttpListenerContext context, object value, int statusCode = 200)
